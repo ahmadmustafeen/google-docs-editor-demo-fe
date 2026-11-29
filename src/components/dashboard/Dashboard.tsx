@@ -1,0 +1,424 @@
+
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+    FileText,
+    FilePlus2,
+    Search,
+    MoreVertical,
+    Trash2,
+    LogOut,
+    Loader2,
+    Clock3,
+    RefreshCw,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+    Card,
+    CardContent,
+} from "@/components/ui/card";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+
+import {
+    deleteDocument,
+    getDocuments,
+    type DocumentItem,
+} from "../../services/document.service";
+
+interface StoredUser {
+    name?: string;
+    email?: string;
+}
+
+function formatDate(date: string) {
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+        return "Recently";
+    }
+
+    return new Intl.DateTimeFormat("en", {
+        month: "short",
+        day: "numeric",
+        year:
+            parsedDate.getFullYear() !== new Date().getFullYear()
+                ? "numeric"
+                : undefined,
+    }).format(parsedDate);
+}
+
+function getInitials(name?: string, email?: string) {
+    const value = name || email || "User";
+
+    return value
+        .split(/[\s@.]+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0].toUpperCase())
+        .join("");
+}
+
+export default function Dashboard() {
+    const router = useRouter();
+
+    const [documents, setDocuments] = useState<DocumentItem[]>([]);
+    const [search, setSearch] = useState("");
+    const [user, setUser] = useState<StoredUser | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [creating, setCreating] = useState(false);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [error, setError] = useState("");
+
+    async function loadDocuments() {
+        try {
+            setError("");
+            const response = await getDocuments();
+            setDocuments(response.data);
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to load your documents."
+            );
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    useEffect(() => {
+        const token = localStorage.getItem("token");
+
+        if (!token) {
+            router.replace("/login");
+            return;
+        }
+
+        const storedUser = localStorage.getItem("user");
+
+        if (storedUser) {
+            try {
+                setUser(JSON.parse(storedUser));
+            } catch {
+                localStorage.removeItem("user");
+            }
+        }
+
+        void loadDocuments();
+    }, [router]);
+
+    const filteredDocuments = useMemo(() => {
+        const query = search.trim().toLowerCase();
+
+        if (!query) return documents;
+
+        return documents.filter((document) =>
+            document.title.toLowerCase().includes(query)
+        );
+    }, [documents, search]);
+
+    async function handleCreateDocument() {
+        router.push("/create");
+    }
+
+    async function handleDeleteDocument(id: string) {
+        const confirmed = window.confirm(
+            "Are you sure you want to delete this document?"
+        );
+
+        if (!confirmed) return;
+
+        try {
+            setDeletingId(id);
+            await deleteDocument(id);
+
+            setDocuments((current) =>
+                current.filter((document) => document._id !== id)
+            );
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to delete document."
+            );
+        } finally {
+            setDeletingId(null);
+        }
+    }
+
+    function handleLogout() {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        router.replace("/login");
+    }
+
+    return (
+        <div className="min-h-screen bg-white">
+            {/* Header */}
+            <header className="sticky top-0 z-20 border-b bg-white">
+                <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
+                    <div className="flex items-center gap-2.5">
+                        <div className="flex size-9 items-center justify-center rounded-lg bg-blue-600 text-white">
+                            <FileText className="size-5" />
+                        </div>
+                        <span className="text-lg font-semibold tracking-tight text-slate-900">
+                            Docs
+                        </span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        <span className="hidden text-sm text-slate-600 sm:block">
+                            {user?.name || user?.email || "My workspace"}
+                        </span>
+
+                        <DropdownMenu>
+                            <DropdownMenuTrigger>
+                                <Button
+                                    variant="ghost"
+                                    className="size-10 rounded-full p-0"
+                                    aria-label="Open account menu"
+                                >
+                                    <Avatar className="size-9">
+                                        <AvatarFallback className="bg-blue-100 text-sm font-medium text-blue-700">
+                                            {getInitials(user?.name, user?.email)}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                </Button>
+                            </DropdownMenuTrigger>
+
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={handleLogout}>
+                                    <LogOut className="mr-2 size-4" />
+                                    Sign out
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                </div>
+            </header>
+
+            <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+                {/* Page heading */}
+                <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+                    <div>
+                        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+                            My documents
+                        </h1>
+                        <p className="mt-1 text-sm text-slate-500">
+                            Create, manage, and access all your documents.
+                        </p>
+                    </div>
+
+                    <Button
+                        onClick={handleCreateDocument}
+                        disabled={creating}
+                        className="h-10 gap-2 bg-blue-600 hover:bg-blue-700"
+                    >
+                        {creating ? (
+                            <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                            <FilePlus2 className="size-4" />
+                        )}
+                        New document
+                    </Button>
+                </div>
+
+                {/* Create new document */}
+                <section className="mt-9">
+                    <h2 className="mb-4 text-sm font-medium text-slate-700">
+                        Start a new document
+                    </h2>
+
+                    <button
+                        type="button"
+                        onClick={handleCreateDocument}
+                        disabled={creating}
+                        className="group flex w-44 flex-col text-left"
+                    >
+                        <div className="flex h-48 w-44 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 transition group-hover:border-blue-500 group-hover:shadow-md">
+                            <div className="flex size-14 items-center justify-center rounded-xl bg-white text-blue-600 shadow-sm transition group-hover:scale-105">
+                                {creating ? (
+                                    <Loader2 className="size-7 animate-spin" />
+                                ) : (
+                                    <FilePlus2 className="size-7" />
+                                )}
+                            </div>
+                        </div>
+                        <span className="mt-3 text-sm font-medium text-slate-800">
+                            Blank document
+                        </span>
+                    </button>
+                </section>
+
+                <Separator className="my-9" />
+
+                {/* Document list heading */}
+                <section>
+                    <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                        <div>
+                            <h2 className="text-base font-semibold text-slate-900">
+                                Recent documents
+                            </h2>
+                            <p className="mt-1 text-sm text-slate-500">
+                                {documents.length}{" "}
+                                {documents.length === 1 ? "document" : "documents"}
+                            </p>
+                        </div>
+
+                        <div className="relative w-full sm:max-w-xs">
+                            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                            <Input
+                                placeholder="Search documents"
+                                value={search}
+                                onChange={(event) => setSearch(event.target.value)}
+                                className="h-10 pl-9"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Error state */}
+                    {error && (
+                        <div className="mb-5 flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                            <span>{error}</span>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => void loadDocuments()}
+                                className="gap-2 text-red-700 hover:text-red-800"
+                            >
+                                <RefreshCw className="size-3.5" />
+                                Retry
+                            </Button>
+                        </div>
+                    )}
+
+                    {/* Loading state */}
+                    {loading ? (
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                            {Array.from({ length: 6 }).map((_, index) => (
+                                <Card key={index}>
+                                    <CardContent className="space-y-4 p-5">
+                                        <Skeleton className="h-5 w-2/3" />
+                                        <Skeleton className="h-4 w-1/2" />
+                                        <Skeleton className="h-20 w-full" />
+                                    </CardContent>
+                                </Card>
+                            ))}
+                        </div>
+                    ) : filteredDocuments.length === 0 ? (
+                        <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 px-5 text-center">
+                            <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-slate-100">
+                                <FileText className="size-6 text-slate-500" />
+                            </div>
+
+                            <h3 className="font-medium text-slate-900">
+                                {search ? "No documents found" : "No documents yet"}
+                            </h3>
+
+                            <p className="mt-1 max-w-sm text-sm text-slate-500">
+                                {search
+                                    ? "Try searching with a different document title."
+                                    : "Your documents will appear here. Create your first document to get started."}
+                            </p>
+
+                            {!search && (
+                                <Button
+                                    onClick={handleCreateDocument}
+                                    disabled={creating}
+                                    className="mt-5 gap-2"
+                                >
+                                    <FilePlus2 className="size-4" />
+                                    Create document
+                                </Button>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                            {filteredDocuments.map((document) => (
+                                <Card
+                                    key={document._id}
+                                    className="group cursor-pointer overflow-hidden transition hover:border-blue-300 hover:shadow-md"
+                                    onClick={() =>
+                                        router.push(`/documents/${document._id}`)
+                                    }
+                                >
+                                    <CardContent className="p-0">
+                                        <div className="flex h-36 items-center justify-center border-b bg-slate-50 p-5">
+                                            <div className="flex h-full w-full max-w-48 flex-col gap-2 overflow-hidden rounded-md border bg-white p-4 shadow-sm">
+                                                <div className="h-2 w-2/3 rounded bg-slate-200" />
+                                                <div className="h-1.5 w-full rounded bg-slate-100" />
+                                                <div className="h-1.5 w-5/6 rounded bg-slate-100" />
+                                                <div className="h-1.5 w-full rounded bg-slate-100" />
+                                                <div className="mt-2 h-1.5 w-2/3 rounded bg-slate-100" />
+                                                <div className="h-1.5 w-4/5 rounded bg-slate-100" />
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-start justify-between gap-3 p-4">
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-center gap-2">
+                                                    <FileText className="size-4 shrink-0 text-blue-600" />
+                                                    <h3 className="truncate text-sm font-medium text-slate-900">
+                                                        {document.title}
+                                                    </h3>
+                                                </div>
+
+                                                <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+                                                    <Clock3 className="size-3.5" />
+                                                    Edited {formatDate(document.updatedAt)}
+                                                </div>
+                                            </div>
+
+                                            <div onClick={(event) => event.stopPropagation()}>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="size-8 shrink-0 text-slate-500"
+                                                            aria-label={`Actions for ${document.title}`}
+                                                        >
+                                                            <MoreVertical className="size-4" />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
+
+                                                    <DropdownMenuContent align="end">
+                                                        <DropdownMenuItem
+                                                            className="text-red-600 focus:text-red-600"
+                                                            disabled={deletingId === document._id}
+                                                            onClick={() =>
+                                                                void handleDeleteDocument(document._id)
+                                                            }
+                                                        >
+                                                            {deletingId === document._id ? (
+                                                                <Loader2 className="mr-2 size-4 animate-spin" />
+                                                            ) : (
+                                                                <Trash2 className="mr-2 size-4" />
+                                                            )}
+                                                            Delete
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            ))}
+                        </div>
+                    )}
+                </section>
+            </main>
+        </div>
+    );
+}
