@@ -181,13 +181,13 @@ export default function Dashboard() {
         if (!file) return;
 
         // Allow only supported file types
-        const allowedExtensions = [".pdf", ".docx", ".txt"];
+        const allowedExtensions = [".docx"];
         const extension = file.name
             .toLowerCase()
             .slice(file.name.lastIndexOf("."));
 
         if (!allowedExtensions.includes(extension)) {
-            setError("Only PDF, DOCX, and TXT files are supported.");
+            setError("Only DOCX files are supported.");
             event.target.value = "";
             return;
         }
