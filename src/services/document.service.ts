@@ -8,6 +8,7 @@ export interface DocumentItem {
     owner: string;
     createdAt: string;
     updatedAt: string;
+    accessRole: DocumentAccessRole;
 }
 
 interface DocumentsResponse {
@@ -72,4 +73,76 @@ export async function updateDocument(
         method: "PUT",
         body: JSON.stringify({ title, content }),
     });
+}
+
+
+
+export type DocumentAccessRole = "admin" | "editor" | "viewer";
+
+
+export interface InvitationResponse {
+    success: boolean;
+    message: string;
+    data: {
+        _id: string;
+        document: string;
+        invitedUser: string;
+        email: string;
+        role: DocumentAccessRole;
+        status: "pending" | "accepted" | "declined";
+    };
+}
+
+export async function inviteUser(
+    documentId: string,
+    email: string,
+    role: DocumentAccessRole
+): Promise<InvitationResponse> {
+    return apiRequest<InvitationResponse>(
+        `/documents/${documentId}/invitations`,
+        {
+            method: "POST",
+            body: JSON.stringify({ email, role }),
+        }
+    );
+}
+
+
+export interface DocumentInvitation {
+    _id: string;
+    email: string;
+    role: "editor" | "viewer";
+    status: "pending" | "accepted" | "declined";
+    document: {
+        _id: string;
+        title: string;
+    };
+    invitedBy: {
+        name: string;
+        email: string;
+    };
+    createdAt: string;
+}
+
+interface InvitationsListResponse {
+    success: boolean;
+    data: DocumentInvitation[];
+}
+
+export async function getMyInvitations() {
+    return apiRequest<InvitationsListResponse>("/invitations");
+}
+
+export async function acceptInvitation(invitationId: string) {
+    return apiRequest(
+        `/invitations/${invitationId}/accept`,
+        { method: "POST" }
+    );
+}
+
+export async function declineInvitation(invitationId: string) {
+    return apiRequest(
+        `/invitations/${invitationId}/decline`,
+        { method: "POST" }
+    );
 }

@@ -43,9 +43,13 @@ function DocumentEditor({
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
+    const isReadOnly = document.accessRole === "viewer";
+
+
     const editor = useEditor({
         extensions: editorExtensions,
         content: document.content,
+        editable: !isReadOnly,
         immediatelyRender: false,
         editorProps: {
             attributes: {
@@ -135,7 +139,7 @@ function DocumentEditor({
                         </div>
                     </div>
 
-                    <Button onClick={handleSave} disabled={saving}>
+                    <Button onClick={handleSave} disabled={isReadOnly || saving} aria-disabled={isReadOnly || saving}>
                         <Save className="mr-2 h-4 w-4" />
                         {saving ? "Saving..." : "Save"}
                     </Button>

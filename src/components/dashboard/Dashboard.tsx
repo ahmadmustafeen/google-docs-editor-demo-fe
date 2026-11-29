@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
     FileText,
@@ -15,6 +15,11 @@ import {
     Loader2,
     Clock3,
     RefreshCw,
+    Share2,
+    Bell,
+    Check,
+    X,
+    Inbox,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -37,10 +42,16 @@ import {
     deleteDocument,
     getDocuments,
     uploadDocument,
+    getMyInvitations,
+    acceptInvitation,
+    declineInvitation,
+    type DocumentInvitation,
+    inviteUser,
     type DocumentItem,
 } from "../../services/document.service";
 
 interface StoredUser {
+    id: string;
     name?: string;
     email?: string;
 }
@@ -85,6 +96,25 @@ export default function Dashboard() {
     const [error, setError] = useState("");
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
+    const [shareDialogOpen, setShareDialogOpen] = useState(false);
+    const [sharingDocument, setSharingDocument] = useState<{
+        id: string;
+        title: string;
+    } | null>(null);
+
+
+    const [inviteEmail, setInviteEmail] = useState("");
+    const [inviteRole, setInviteRole] =
+        useState<"editor" | "viewer">("editor");
+
+    const [inviting, setInviting] = useState(false);
+    const [shareError, setShareError] = useState("");
+    const [shareSuccess, setShareSuccess] = useState("");
+    const [invitations, setInvitations] = useState<DocumentInvitation[]>([]);
+    const [invitationsOpen, setInvitationsOpen] = useState(false);
+    const [invitationsLoading, setInvitationsLoading] = useState(false);
+    const [invitationActionId, setInvitationActionId] = useState<string | null>(null);
+    const [invitationError, setInvitationError] = useState("");
 
     async function loadDocuments() {
         try {
@@ -102,26 +132,7 @@ export default function Dashboard() {
         }
     }
 
-    useEffect(() => {
-        const token = localStorage.getItem("token");
 
-        if (!token) {
-            router.replace("/login");
-            return;
-        }
-
-        const storedUser = localStorage.getItem("user");
-
-        if (storedUser) {
-            try {
-                setUser(JSON.parse(storedUser));
-            } catch {
-                localStorage.removeItem("user");
-            }
-        }
-
-        void loadDocuments();
-    }, [router]);
 
     const filteredDocuments = useMemo(() => {
         const query = search.trim().toLowerCase();
@@ -208,12 +219,161 @@ export default function Dashboard() {
         }
     }
 
+    function openShareDialog(
+        documentId: string,
+        documentTitle: string
+    ) {
+        setSharingDocument({
+            id: documentId,
+            title: documentTitle,
+        });
+
+        setInviteEmail("");
+        setInviteRole("editor");
+        setShareError("");
+        setShareSuccess("");
+        setShareDialogOpen(true);
+    }
+
+    async function handleSendInvitation(
+        event: FormEvent<HTMLFormElement>
+    ) {
+        event.preventDefault();
+
+        if (!sharingDocument) return;
+
+        const email = inviteEmail.trim().toLowerCase();
+
+        if (!email) {
+            setShareError("Please enter an email address.");
+            return;
+        }
+
+        try {
+            setInviting(true);
+            setShareError("");
+
+            const response = await inviteUser(
+                sharingDocument.id,
+                email,
+                inviteRole
+            );
+
+            setShareDialogOpen(false);
+            setShareSuccess(
+                `Invitation sent to ${email} successfully.`
+            );
+
+            setInviteEmail("");
+            setInviteRole("editor");
+
+            // Clear the success message after a short delay
+            window.setTimeout(() => {
+                setShareSuccess("");
+            }, 5000);
+        } catch (err) {
+            setShareError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to send invitation."
+            );
+        } finally {
+            setInviting(false);
+        }
+    }
+
+
+    async function loadInvitations() {
+        try {
+            setInvitationsLoading(true);
+            setInvitationError("");
+
+            const response = await getMyInvitations();
+            setInvitations(response.data);
+        } catch (err) {
+            setInvitationError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to load invitations."
+            );
+        } finally {
+            setInvitationsLoading(false);
+        }
+    }
+
+    async function handleAcceptInvitation(invitationId: string) {
+        try {
+            setInvitationActionId(invitationId);
+            setInvitationError("");
+
+            await acceptInvitation(invitationId);
+
+            setInvitations((current) =>
+                current.filter((item) => item._id !== invitationId)
+            );
+
+            await loadDocuments();
+        } catch (err) {
+            setInvitationError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to accept invitation."
+            );
+        } finally {
+            setInvitationActionId(null);
+        }
+    }
+
+    async function handleDeclineInvitation(invitationId: string) {
+        try {
+            setInvitationActionId(invitationId);
+            setInvitationError("");
+
+            await declineInvitation(invitationId);
+
+            setInvitations((current) =>
+                current.filter((item) => item._id !== invitationId)
+            );
+        } catch (err) {
+            setInvitationError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to decline invitation."
+            );
+        } finally {
+            setInvitationActionId(null);
+        }
+    }
+
     function handleLogout() {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
         router.replace("/login");
     }
 
+
+    useEffect(() => {
+        const token = localStorage.getItem("token");
+        void loadInvitations();
+
+        if (!token) {
+            router.replace("/login");
+            return;
+        }
+
+        const storedUser = localStorage.getItem("user");
+        console.log("Stored user:", storedUser); // Debugging line
+
+        if (storedUser) {
+            try {
+                setUser(JSON.parse(storedUser));
+            } catch {
+                localStorage.removeItem("user");
+            }
+        }
+
+        void loadDocuments();
+    }, [router]);
     return (
         <div className="min-h-screen bg-white">
             {/* Header */}
@@ -229,6 +389,24 @@ export default function Dashboard() {
                     </div>
 
                     <div className="flex items-center gap-3">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            className="relative size-10"
+                            aria-label="View invitations"
+                            onClick={() => {
+                                setInvitationsOpen(true);
+                                void loadInvitations();
+                            }}
+                        >
+                            <Bell className="size-5" />
+
+                            {invitations.length > 0 && (
+                                <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-blue-600 text-[10px] font-semibold text-white">
+                                    {invitations.length > 9 ? "9+" : invitations.length}
+                                </span>
+                            )}
+                        </Button>
                         <span className="hidden text-sm text-slate-600 sm:block">
                             {user?.name || user?.email || "My workspace"}
                         </span>
@@ -363,6 +541,11 @@ export default function Dashboard() {
                             />
                         </div>
                     </div>
+                    {shareSuccess && (
+                        <div className="mb-5 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+                            {shareSuccess}
+                        </div>
+                    )}
 
                     {/* Error state */}
                     {error && (
@@ -471,6 +654,16 @@ export default function Dashboard() {
                                                     </DropdownMenuTrigger>
 
                                                     <DropdownMenuContent align="end">
+                                                        {document.owner === user?.id && (
+                                                            <DropdownMenuItem
+                                                                onClick={() =>
+                                                                    openShareDialog(document._id, document.title)
+                                                                }
+                                                            >
+                                                                <Share2 className="mr-2 size-4" />
+                                                                Share
+                                                            </DropdownMenuItem>)}
+
                                                         <DropdownMenuItem
                                                             className="text-red-600 focus:text-red-600"
                                                             disabled={deletingId === document._id}
@@ -496,6 +689,270 @@ export default function Dashboard() {
                     )}
                 </section>
             </main>
+            {invitationsOpen && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+                    onClick={() => {
+                        if (!invitationActionId) setInvitationsOpen(false);
+                    }}
+                >
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="invitations-title"
+                        className="w-full max-w-lg overflow-hidden rounded-xl border bg-white shadow-xl"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between border-b px-6 py-5">
+                            <div>
+                                <h2
+                                    id="invitations-title"
+                                    className="text-lg font-semibold text-slate-900"
+                                >
+                                    Invitations
+                                </h2>
+                                <p className="mt-1 text-sm text-slate-500">
+                                    Documents people have shared with you.
+                                </p>
+                            </div>
+
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                disabled={!!invitationActionId}
+                                onClick={() => setInvitationsOpen(false)}
+                                aria-label="Close invitations"
+                            >
+                                <X className="size-4" />
+                            </Button>
+                        </div>
+
+                        <div className="max-h-[65vh] space-y-3 overflow-y-auto p-6">
+                            {invitationError && (
+                                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                                    {invitationError}
+                                </div>
+                            )}
+
+                            {invitationsLoading ? (
+                                <div className="flex items-center justify-center py-12 text-sm text-slate-500">
+                                    <Loader2 className="mr-2 size-5 animate-spin" />
+                                    Loading invitations...
+                                </div>
+                            ) : invitations.length === 0 ? (
+                                <div className="flex flex-col items-center justify-center py-12 text-center">
+                                    <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-slate-100">
+                                        <Inbox className="size-6 text-slate-500" />
+                                    </div>
+
+                                    <h3 className="font-medium text-slate-900">
+                                        No pending invitations
+                                    </h3>
+
+                                    <p className="mt-1 text-sm text-slate-500">
+                                        When someone shares a document with you, it will appear here.
+                                    </p>
+                                </div>
+                            ) : (
+                                invitations.map((invitation) => (
+                                    <div
+                                        key={invitation._id}
+                                        className="rounded-lg border border-slate-200 p-4"
+                                    >
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <h3 className="truncate font-medium text-slate-900">
+                                                    {invitation.document.title}
+                                                </h3>
+
+                                                <p className="mt-1 text-sm text-slate-500">
+                                                    Invited by{" "}
+                                                    <span className="font-medium text-slate-700">
+                                                        {invitation.invitedBy.name ||
+                                                            invitation.invitedBy.email}
+                                                    </span>
+                                                </p>
+
+                                                <p className="mt-1 text-xs text-slate-400">
+                                                    {invitation.invitedBy.email}
+                                                </p>
+                                            </div>
+
+                                            <span
+                                                className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${invitation.role === "editor"
+                                                    ? "bg-blue-50 text-blue-700"
+                                                    : "bg-slate-100 text-slate-700"
+                                                    }`}
+                                            >
+                                                {invitation.role === "editor"
+                                                    ? "Editor"
+                                                    : "Viewer"}
+                                            </span>
+                                        </div>
+
+                                        <div className="mt-4 flex justify-end gap-2">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                disabled={!!invitationActionId}
+                                                onClick={() =>
+                                                    void handleDeclineInvitation(invitation._id)
+                                                }
+                                            >
+                                                {invitationActionId === invitation._id ? (
+                                                    <Loader2 className="mr-2 size-4 animate-spin" />
+                                                ) : (
+                                                    <X className="mr-2 size-4" />
+                                                )}
+                                                Decline
+                                            </Button>
+
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                disabled={!!invitationActionId}
+                                                onClick={() =>
+                                                    void handleAcceptInvitation(invitation._id)
+                                                }
+                                                className="bg-blue-600 hover:bg-blue-700"
+                                            >
+                                                {invitationActionId === invitation._id ? (
+                                                    <Loader2 className="mr-2 size-4 animate-spin" />
+                                                ) : (
+                                                    <Check className="mr-2 size-4" />
+                                                )}
+                                                Accept
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+            {shareDialogOpen && sharingDocument && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+                    onClick={() => {
+                        if (!inviting) setShareDialogOpen(false);
+                    }}
+                >
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="share-dialog-title"
+                        className="w-full max-w-md rounded-xl border bg-white p-6 shadow-xl"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <div className="mb-5">
+                            <h2
+                                id="share-dialog-title"
+                                className="text-lg font-semibold text-slate-900"
+                            >
+                                Share document
+                            </h2>
+
+                            <p className="mt-1 text-sm text-slate-500">
+                                Invite someone to collaborate on{" "}
+                                <span className="font-medium text-slate-700">
+                                    {sharingDocument.title}
+                                </span>
+                            </p>
+                        </div>
+
+                        <form onSubmit={handleSendInvitation}>
+                            <div className="space-y-4">
+                                <div>
+                                    <label
+                                        htmlFor="invite-email"
+                                        className="mb-2 block text-sm font-medium text-slate-700"
+                                    >
+                                        Email address
+                                    </label>
+
+                                    <Input
+                                        id="invite-email"
+                                        type="email"
+                                        placeholder="name@example.com"
+                                        value={inviteEmail}
+                                        onChange={(event) =>
+                                            setInviteEmail(event.target.value)
+                                        }
+                                        required
+                                        disabled={inviting}
+                                        className="h-10"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label
+                                        htmlFor="invite-role"
+                                        className="mb-2 block text-sm font-medium text-slate-700"
+                                    >
+                                        Access level
+                                    </label>
+
+                                    <select
+                                        id="invite-role"
+                                        value={inviteRole}
+                                        onChange={(event) =>
+                                            setInviteRole(
+                                                event.target.value as "editor" | "viewer"
+                                            )
+                                        }
+                                        disabled={inviting}
+                                        className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                                    >
+                                        <option value="editor">
+                                            Editor — Can edit document
+                                        </option>
+                                        <option value="viewer">
+                                            Viewer — Can only view
+                                        </option>
+                                    </select>
+                                </div>
+
+                                {shareError && (
+                                    <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+                                        {shareError}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="mt-6 flex justify-end gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={inviting}
+                                    onClick={() =>
+                                        setShareDialogOpen(false)
+                                    }
+                                >
+                                    Cancel
+                                </Button>
+
+                                <Button
+                                    type="submit"
+                                    disabled={
+                                        inviting ||
+                                        !inviteEmail.trim()
+                                    }
+                                    className="gap-2 bg-blue-600 hover:bg-blue-700"
+                                >
+                                    {inviting && (
+                                        <Loader2 className="size-4 animate-spin" />
+                                    )}
+                                    {inviting
+                                        ? "Sending..."
+                                        : "Send invitation"}
+                                </Button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
