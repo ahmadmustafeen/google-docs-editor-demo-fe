@@ -1100,6 +1100,11 @@
   resolved "https://registry.yarnpkg.com/@tiptap/extensions/-/extensions-3.35.1.tgz#b44c5444ba77e64c2f7fd2b58bb4fb6ffdd6febf"
   integrity sha512-6GSDuQG+lhTKORrfqrFYlmkBHn7yIG6HZsyajEjhcdz5Tm6m6SmScSptJg3qb3J19zclTzZgMvAGpNiLdp0EFA==
 
+"@tiptap/html@^3.35.1":
+  version "3.35.1"
+  resolved "https://registry.yarnpkg.com/@tiptap/html/-/html-3.35.1.tgz#8ac9046d41432a402fc82097823ec3cc66cde3a9"
+  integrity sha512-ZA97RYR8eqcGMSNiXaScScuRm2Qnj3w+iHAJfY5jjZcXyP69fNh80t8TdB3ykS5IWn/Y9G8NaM9dzWIxPm4EbQ==
+
 "@tiptap/pm@3.35.1":
   version "3.35.1"
   resolved "https://registry.yarnpkg.com/@tiptap/pm/-/pm-3.35.1.tgz#ab2d21c5e456b1fbe5926751f6d3fe4c12e377ca"

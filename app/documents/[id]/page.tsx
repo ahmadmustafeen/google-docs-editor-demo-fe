@@ -8,8 +8,8 @@ import {
     useEditorState,
     EditorContent,
 } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import Underline from "@tiptap/extension-underline";
+import { editorExtensions } from "../../../src/lib/tiptap-extensions";
+import { Table as TableIcon } from "lucide-react";
 
 import {
     ArrowLeft,
@@ -44,13 +44,19 @@ function DocumentEditor({
     const [success, setSuccess] = useState("");
 
     const editor = useEditor({
-        extensions: [StarterKit, Underline],
+        extensions: editorExtensions,
         content: document.content,
         immediatelyRender: false,
         editorProps: {
             attributes: {
                 class:
-                    "prose prose-slate max-w-none min-h-[500px] px-8 py-6 focus:outline-none [&_h1]:text-3xl [&_h1]:font-bold [&_h1]:leading-tight [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:leading-snug",
+                    "prose prose-slate max-w-none min-h-[500px] px-8 py-6 focus:outline-none " +
+                    "[&_h1]:text-3xl [&_h1]:font-bold [&_h1]:leading-tight " +
+                    "[&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:leading-snug " +
+                    "[&_img]:max-w-full [&_img]:h-auto [&_img]:my-4 " +
+                    "[&_table]:w-full [&_table]:border-collapse [&_table]:my-4 " +
+                    "[&_th]:border [&_th]:border-slate-300 [&_th]:bg-slate-100 [&_th]:p-2 " +
+                    "[&_td]:border [&_td]:border-slate-300 [&_td]:p-2",
             },
         },
     });
@@ -197,6 +203,26 @@ function DocumentEditor({
                             aria-pressed={editorState?.underline}
                         >
                             <UnderlineIcon className="h-4 w-4" />
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() =>
+                                editor
+                                    .chain()
+                                    .focus()
+                                    .insertTable({
+                                        rows: 3,
+                                        cols: 3,
+                                        withHeaderRow: true,
+                                    })
+                                    .run()
+                            }
+                            aria-label="Insert table"
+                            title="Insert table"
+                        >
+                            <TableIcon className="h-4 w-4" />
                         </Button>
 
                         <div className="mx-2 h-6 w-px bg-border" />

@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
     FileText,
@@ -10,6 +11,7 @@ import {
     MoreVertical,
     Trash2,
     LogOut,
+    Upload,
     Loader2,
     Clock3,
     RefreshCw,
@@ -34,6 +36,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
     deleteDocument,
     getDocuments,
+    uploadDocument,
     type DocumentItem,
 } from "../../services/document.service";
 
@@ -80,6 +83,8 @@ export default function Dashboard() {
     const [creating, setCreating] = useState(false);
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [error, setError] = useState("");
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [uploading, setUploading] = useState(false);
 
     async function loadDocuments() {
         try {
@@ -157,6 +162,52 @@ export default function Dashboard() {
         }
     }
 
+    async function handleUploadDocument(
+        event: ChangeEvent<HTMLInputElement>
+    ) {
+        const file = event.target.files?.[0];
+
+        if (!file) return;
+
+        // Allow only supported file types
+        const allowedExtensions = [".pdf", ".docx", ".txt"];
+        const extension = file.name
+            .toLowerCase()
+            .slice(file.name.lastIndexOf("."));
+
+        if (!allowedExtensions.includes(extension)) {
+            setError("Only PDF, DOCX, and TXT files are supported.");
+            event.target.value = "";
+            return;
+        }
+
+        // Maximum file size: 10 MB
+        if (file.size > 10 * 1024 * 1024) {
+            setError("File size must not exceed 10 MB.");
+            event.target.value = "";
+            return;
+        }
+
+        try {
+            setUploading(true);
+            setError("");
+
+            const response = await uploadDocument(file);
+
+            // Open the newly created document
+            router.push(`/documents/${response.data._id}`);
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to upload document."
+            );
+        } finally {
+            setUploading(false);
+            event.target.value = "";
+        }
+    }
+
     function handleLogout() {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
@@ -220,18 +271,44 @@ export default function Dashboard() {
                         </p>
                     </div>
 
-                    <Button
-                        onClick={handleCreateDocument}
-                        disabled={creating}
-                        className="h-10 gap-2 bg-blue-600 hover:bg-blue-700"
-                    >
-                        {creating ? (
-                            <Loader2 className="size-4 animate-spin" />
-                        ) : (
+
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                        {/* Hidden file input */}
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept=".pdf,.docx,.txt"
+                            className="hidden"
+                            onChange={handleUploadDocument}
+                        />
+
+                        {/* Upload button */}
+                        <Button
+                            variant="outline"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={uploading}
+                            className="h-10 gap-2"
+                        >
+                            {uploading ? (
+                                <Loader2 className="size-4 animate-spin" />
+                            ) : (
+                                <Upload className="size-4" />
+                            )}
+
+                            {uploading ? "Uploading..." : "Upload file"}
+                        </Button>
+
+                        {/* New document button */}
+                        <Button
+                            onClick={handleCreateDocument}
+                            disabled={creating || uploading}
+                            className="h-10 gap-2 bg-blue-600 hover:bg-blue-700"
+                        >
                             <FilePlus2 className="size-4" />
-                        )}
-                        New document
-                    </Button>
+                            New document
+                        </Button>
+                    </div>
+
                 </div>
 
                 {/* Create new document */}

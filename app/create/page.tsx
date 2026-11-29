@@ -4,8 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
-import Underline from "@tiptap/extension-underline";
-import StarterKit from "@tiptap/starter-kit";
+import { editorExtensions } from "../../src/lib/tiptap-extensions";
 
 import {
     ArrowLeft,
@@ -23,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createDocument } from "../../src/services/document.service";
+import { Table as TableIcon } from "lucide-react";
 
 export default function CreateDocumentPage() {
     const router = useRouter();
@@ -32,10 +32,7 @@ export default function CreateDocumentPage() {
     const [error, setError] = useState("");
 
     const editor = useEditor({
-        extensions: [
-            StarterKit,
-            Underline,
-        ],
+        extensions: editorExtensions,
         content: {
             type: "doc",
             content: [{ type: "paragraph" }],
@@ -188,6 +185,26 @@ export default function CreateDocumentPage() {
                             aria-pressed={editorState?.underline}
                         >
                             <UnderlineIcon className="size-4" />
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() =>
+                                editor
+                                    .chain()
+                                    .focus()
+                                    .insertTable({
+                                        rows: 3,
+                                        cols: 3,
+                                        withHeaderRow: true,
+                                    })
+                                    .run()
+                            }
+                            aria-label="Insert table"
+                            title="Insert table"
+                        >
+                            <TableIcon className="h-4 w-4" />
                         </Button>
 
                         <div className="mx-2 h-6 w-px bg-slate-200" />

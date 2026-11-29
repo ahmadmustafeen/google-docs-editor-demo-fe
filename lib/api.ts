@@ -10,13 +10,23 @@ export async function apiRequest<T>(
             ? localStorage.getItem("token")
             : null;
 
+    const headers = new Headers(options.headers);
+
+    const isFormData =
+        typeof FormData !== "undefined" &&
+        options.body instanceof FormData;
+
+    if (!isFormData) {
+        headers.set("Content-Type", "application/json");
+    }
+
+    if (token) {
+        headers.set("Authorization", `Bearer ${token}`);
+    }
+
     const response = await fetch(`${API_URL}${endpoint}`, {
         ...options,
-        headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            ...options.headers,
-        },
+        headers,
     });
 
     const data = await response.json();
@@ -25,5 +35,5 @@ export async function apiRequest<T>(
         throw new Error(data.message || "Something went wrong");
     }
 
-    return data;
+    return data as T;
 }

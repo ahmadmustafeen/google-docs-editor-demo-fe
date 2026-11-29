@@ -43,6 +43,16 @@ export async function createDocument(
     });
 }
 
+export async function uploadDocument(file: File) {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    return apiRequest<DocumentResponse>("/documents/upload", {
+        method: "POST",
+        body: formData,
+    });
+}
+
 export async function deleteDocument(id: string) {
     return apiRequest<DeleteResponse>(`/documents/${id}`, {
         method: "DELETE",
