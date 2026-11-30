@@ -231,7 +231,3 @@ The frontend should use the `accessRole` returned by the backend rather than gue
 - Handle loading, empty, and error states for dashboard, document, and invitation views.
 - Refresh document/invitation data after actions that change access or membership.
 - Never rely on frontend-only checks to protect data; backend authorization must enforce every restricted operation.
-
-## Notes
-
-This README summarizes the frontend behavior and integration established during implementation. Verify the final route names, auth endpoints, service response types, and npm scripts against the checked-in source before publishing the repository.
